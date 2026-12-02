@@ -52,6 +52,8 @@ A Lovelace card that embeds the [Windy.com](https://www.windy.com) interactive w
 
 </details>
 
+<!-- ha-marketplace:exclude-start -->
+
 ## Installation
 
 ### Marketplace or HACS (Recommended)
@@ -70,6 +72,8 @@ This card is in the default catalog. From Home Assistant 2026.11, find it under 
    - Resource Type: `JavaScript Module`
 
 </details>
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 

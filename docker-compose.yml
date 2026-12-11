@@ -2,7 +2,7 @@ name: windy-card-test
 services:
   homeassistant:
     container_name: ha-windy-card-test
-    image: homeassistant/home-assistant:2026.11.3
+    image: homeassistant/home-assistant:2026.12.0
     volumes:
       - ./ha-config:/config
       - ./dist:/config/www

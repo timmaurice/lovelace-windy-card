@@ -181,6 +181,12 @@ describe('WindyCardEditor', () => {
       expect(config).toEqual({ type: 'custom:windy-card', zoom: 7 });
     });
 
+    // The multi-select expects a list; appending to the raw string saved `["wind, rain", "temp"]`.
+    it('hands a comma-separated overlay_loop to the form as a list', () => {
+      const editor = makeEditor({ overlay_loop: 'wind, rain' as unknown as string[] });
+      expect((editor as unknown as { _config: WindyCardConfig })._config.overlay_loop).toEqual(['wind', 'rain']);
+    });
+
     it('keeps everything the user did set, false and zero included', () => {
       const config = saved(makeEditor(), {
         type: 'custom:windy-card',

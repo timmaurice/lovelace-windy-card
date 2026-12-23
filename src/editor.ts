@@ -1,7 +1,7 @@
 import { LitElement, html, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { HomeAssistant, LovelaceCardEditor, WindyCardConfig, HaFormSchema } from './types.js';
-import { fireEvent } from './utils.js';
+import { fireEvent, normalizeConfig } from './utils.js';
 import { localize } from './localize.js';
 import editorStyles from './styles/editor.styles.scss';
 import { EDITOR_ELEMENT_NAME } from './constants.js';
@@ -12,12 +12,7 @@ export class WindyCardEditor extends LitElement implements LovelaceCardEditor {
   @state() private _config!: WindyCardConfig;
 
   public setConfig(config: WindyCardConfig): void {
-    const newConfig = { ...config };
-    if (newConfig.zone_entity && !newConfig.location) {
-      newConfig.location = newConfig.zone_entity;
-    }
-    delete newConfig.zone_entity;
-    this._config = newConfig;
+    this._config = normalizeConfig(config);
   }
 
   private _getSchema() {

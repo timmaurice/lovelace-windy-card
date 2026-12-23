@@ -9,6 +9,7 @@ import {
   LovelaceGridOptions,
 } from './types.js';
 import { localize } from './localize.js';
+import { normalizeConfig } from './utils.js';
 import cardStyles from './styles/card.styles.scss';
 import { ELEMENT_NAME, EDITOR_ELEMENT_NAME } from './constants.js';
 import { resolveEntity } from './entity.js';
@@ -85,22 +86,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
     if (!config) {
       throw new Error('Invalid configuration');
     }
-    const newConfig = { ...config };
-    if (newConfig.zone_entity && !newConfig.location) {
-      newConfig.location = newConfig.zone_entity;
-    }
-    delete newConfig.zone_entity;
-
-    if (newConfig.overlay_loop) {
-      if (typeof newConfig.overlay_loop === 'string') {
-        newConfig.overlay_loop = (newConfig.overlay_loop as string)
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s.length > 0);
-      } else if (!Array.isArray(newConfig.overlay_loop)) {
-        newConfig.overlay_loop = [];
-      }
-    }
+    const newConfig = normalizeConfig(config);
 
     if (newConfig.overlay_loop_delay !== undefined) {
       const delay = Number(newConfig.overlay_loop_delay);

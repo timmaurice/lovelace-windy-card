@@ -1696,6 +1696,13 @@ describe('WindyCard', () => {
       expect((card2 as unknown as { _config: WindyCardConfig })._config.overlay_loop_delay).toBe(15);
     });
 
+    it('does not accept a loop delay below one second', () => {
+      const delayOf = (overlay_loop_delay: number) =>
+        (makeCard({ overlay_loop_delay }) as unknown as { _config: WindyCardConfig })._config.overlay_loop_delay;
+      expect(delayOf(0.2)).toBe(30);
+      expect(delayOf(1)).toBe(1);
+    });
+
     it('resolves active loop overlay based on _loopIndex', () => {
       const card = makeCard({ overlay_loop: ['wind', 'rain', 'temp'] });
 

@@ -90,7 +90,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
 
     if (newConfig.overlay_loop_delay !== undefined) {
       const delay = Number(newConfig.overlay_loop_delay);
-      newConfig.overlay_loop_delay = !isNaN(delay) && delay > 0 ? delay : 30;
+      newConfig.overlay_loop_delay = delay >= 1 ? delay : 30;
     }
 
     if (newConfig.aspect_ratio !== undefined && typeof newConfig.aspect_ratio !== 'string') {

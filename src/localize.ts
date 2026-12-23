@@ -56,7 +56,9 @@ export function localize(
   const translationKey = key.replace('component.windy-card.', '');
   const keyParts = translationKey.split('.');
 
-  const translation = _getTranslation(lang, keyParts) ?? _getTranslation('en', keyParts);
+  // A regional code (es-419, en-GB) uses its base language before English.
+  const translation =
+    _getTranslation(lang, keyParts) ?? _getTranslation(lang.split('-')[0], keyParts) ?? _getTranslation('en', keyParts);
 
   if (typeof translation === 'string') {
     let finalString = translation;

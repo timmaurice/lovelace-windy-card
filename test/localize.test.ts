@@ -39,6 +39,16 @@ describe('localize()', () => {
     expect(result).toBe('地圖');
   });
 
+  it.each([
+    ['es-419', 'Reintentar'],
+    ['de-CH', 'Erneut versuchen'],
+    ['en-GB', 'Retry'],
+    ['pt-BR', 'Retry'],
+    ['sr-Latn', 'Retry'],
+  ])('uses the base language of %s before English', (language, expected) => {
+    expect(localize(mockHass(language), 'component.windy-card.card.retry')).toBe(expected);
+  });
+
   it('falls back to English for an unknown language', () => {
     const result = localize(mockHass('xx'), 'component.windy-card.card.map');
     expect(result).toBe('Map');

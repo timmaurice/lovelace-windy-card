@@ -9,6 +9,7 @@ import {
   LovelaceGridOptions,
 } from './types.js';
 import { localize } from './localize.js';
+import { normalizeConfig } from './utils.js';
 import cardStyles from './styles/card.styles.scss';
 import { ELEMENT_NAME, EDITOR_ELEMENT_NAME } from './constants.js';
 import { resolveEntity } from './entity.js';
@@ -85,26 +86,11 @@ export class WindyCard extends LitElement implements LovelaceCard {
     if (!config) {
       throw new Error('Invalid configuration');
     }
-    const newConfig = { ...config };
-    if (newConfig.zone_entity && !newConfig.location) {
-      newConfig.location = newConfig.zone_entity;
-    }
-    delete newConfig.zone_entity;
-
-    if (newConfig.overlay_loop) {
-      if (typeof newConfig.overlay_loop === 'string') {
-        newConfig.overlay_loop = (newConfig.overlay_loop as string)
-          .split(',')
-          .map((s) => s.trim())
-          .filter((s) => s.length > 0);
-      } else if (!Array.isArray(newConfig.overlay_loop)) {
-        newConfig.overlay_loop = [];
-      }
-    }
+    const newConfig = normalizeConfig(config);
 
     if (newConfig.overlay_loop_delay !== undefined) {
       const delay = Number(newConfig.overlay_loop_delay);
-      newConfig.overlay_loop_delay = !isNaN(delay) && delay > 0 ? delay : 30;
+      newConfig.overlay_loop_delay = delay >= 1 ? delay : 30;
     }
 
     if (newConfig.aspect_ratio !== undefined && typeof newConfig.aspect_ratio !== 'string') {
@@ -119,6 +105,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
       newConfig.aspect_ratio = restored;
     }
 
+    if (newConfig.location !== this._config?.location) this._trackerCentre = undefined;
     this._config = newConfig;
     if (config.default_mode === 'forecast' || config.default_mode === 'forecast_only') {
       this._mode = 'forecast';
@@ -156,8 +143,9 @@ export class WindyCard extends LitElement implements LovelaceCard {
     document.addEventListener('webkitfullscreenchange', this._handleFullscreenChange);
     window.addEventListener('online', this._handleReconnect);
     document.addEventListener('visibilitychange', this._handleReconnect);
-    // disconnectedCallback dropped the stall clocks; re-register frames that are still unconfirmed.
-    if (this.hasUpdated) this.requestUpdate();
+    // disconnectedCallback dropped the stall clocks and any deferred move. Naming `_config` gets this
+    // past shouldUpdate() even when a new `hass` arrives in the same batch.
+    if (this.hasUpdated) this.requestUpdate('_config');
   }
 
   public disconnectedCallback(): void {
@@ -180,6 +168,22 @@ export class WindyCard extends LitElement implements LovelaceCard {
       this._isFullscreen = false;
       this._exitNativeFullscreen();
     }
+  }
+
+  /**
+   * Home Assistant sets a new `hass` whenever any entity in the house changes. State objects keep
+   * their identity while they do not change, so comparing the parts the card reads is enough.
+   */
+  protected shouldUpdate(changedProperties: Map<string | number | symbol, unknown>): boolean {
+    const old = changedProperties.get('hass') as HomeAssistant | undefined;
+    if (changedProperties.size !== 1 || !old || !this.hass) return true;
+    return (
+      old.language !== this.hass.language ||
+      old.config !== this.hass.config ||
+      [this._config?.location, this._config?.overlay_entity].some(
+        (entityId) => entityId && old.states?.[entityId] !== this.hass.states?.[entityId],
+      )
+    );
   }
 
   protected willUpdate(changedProperties: Map<string | number | symbol, unknown>): void {
@@ -422,9 +426,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
     const defaultLat = this.hass?.config?.latitude ?? 51.9503;
     const defaultLon = this.hass?.config?.longitude ?? 7.9855;
 
-    // Deliberately not resolved through resolveEntity(): the map needs coordinates, not a
-    // state, and a device tracker that has gone unavailable still carries its last known
-    // position. Refusing that would move the map instead of leaving it where it was.
+    // Deliberately not resolved through resolveEntity(): the map needs coordinates, not a state.
     const locationEntity = this._config.location ? this.hass?.states?.[this._config.location] : undefined;
     if (locationEntity) {
       const lat = locationEntity.attributes['latitude'] as number | undefined;
@@ -441,6 +443,9 @@ export class WindyCard extends LitElement implements LovelaceCard {
         return this._trackerCentre;
       }
     }
+
+    // Home Assistant drops the coordinates of an unavailable tracker, so the map stays where it was.
+    if (this._trackerCentre) return this._trackerCentre;
 
     return {
       lat: this._config.latitude ?? defaultLat,
@@ -483,12 +488,12 @@ export class WindyCard extends LitElement implements LovelaceCard {
     }
 
     if (this._config.location) {
-      const entity = this.hass?.states?.[this._config.location];
-      if (!entity) {
-        problems.push({ entityId: this._config.location, reason: 'not_found' });
-      } else if (entity.attributes['latitude'] === undefined || entity.attributes['longitude'] === undefined) {
-        // Any domain may carry coordinates, so this is about the attributes, not the domain.
-        problems.push({ entityId: this._config.location, reason: 'no_coordinates' });
+      const attributes = this.hass?.states?.[this._config.location]?.attributes;
+      if (attributes?.['latitude'] === undefined || attributes['longitude'] === undefined) {
+        // Any domain may carry coordinates, so this is about the attributes, not the domain. An entity
+        // without a usable state has none, and then the state is the reason worth naming.
+        const resolved = resolveEntity(this.hass, this._config.location);
+        problems.push({ entityId: this._config.location, reason: resolved.ok ? 'no_coordinates' : resolved.reason });
       }
     }
 
@@ -847,7 +852,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // Every toolbar button is an icon and nothing else, so without a label a screen
     // reader announces "button" and no more. The label is the same string the tooltip
     // shows, and the two toggles also say which way they currently stand.
-    const resetLabel = localize(this.hass, 'component.windy-card.card.reset_map') ?? 'Reset Map';
+    const resetLabel = localize(this.hass, 'component.windy-card.card.reset_map');
     const resetButton = showResetButton
       ? html`<button
           class="action-button reset-button"
@@ -862,8 +867,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // Only meaningful where the lock actually disables interaction (the map) — showing it
     // on the forecast panel would suggest it does something there, which it no longer does.
     const staticLabel = this._isStatic
-      ? (localize(this.hass, 'component.windy-card.card.enable_interaction') ?? 'Enable Interaction')
-      : (localize(this.hass, 'component.windy-card.card.disable_interaction') ?? 'Disable Interaction');
+      ? localize(this.hass, 'component.windy-card.card.enable_interaction')
+      : localize(this.hass, 'component.windy-card.card.disable_interaction');
     const toggleStaticButton = respectStaticLock
       ? html`<button
           class="action-button static-toggle-button ${this._isStatic ? 'is-active' : ''}"
@@ -880,8 +885,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // would be confused with Windy's own timeline play button inside the frame.
     const loopRunning = !this._loopPaused;
     const loopLabel = loopRunning
-      ? (localize(this.hass, 'component.windy-card.card.stop_loop') ?? 'Stop layer loop')
-      : (localize(this.hass, 'component.windy-card.card.start_loop') ?? 'Start layer loop');
+      ? localize(this.hass, 'component.windy-card.card.stop_loop')
+      : localize(this.hass, 'component.windy-card.card.start_loop');
     const loopButton =
       respectStaticLock && this._hasLoop
         ? html`<button
@@ -896,8 +901,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
         : '';
 
     const fullscreenLabel = this._isFullscreen
-      ? (localize(this.hass, 'component.windy-card.card.exit_fullscreen') ?? 'Exit full screen')
-      : (localize(this.hass, 'component.windy-card.card.fullscreen') ?? 'Full screen');
+      ? localize(this.hass, 'component.windy-card.card.exit_fullscreen')
+      : localize(this.hass, 'component.windy-card.card.fullscreen');
     const fullscreenButton =
       allowFullscreen && this._fullscreenEnabled
         ? html`<button
@@ -914,15 +919,10 @@ export class WindyCard extends LitElement implements LovelaceCard {
           </button>`
         : '';
 
-    const retryLabel = localize(this.hass, 'component.windy-card.card.retry') ?? 'Retry';
+    const retryLabel = localize(this.hass, 'component.windy-card.card.retry');
     const stalledNotice = this._stalled
       ? html`<div class="frame-notice" role="status">
-          <span
-            >${
-              localize(this.hass, 'component.windy-card.card.frame_stalled') ??
-              'Windy did not respond. It may be blocked or you may be offline.'
-            }</span
-          >
+          <span>${localize(this.hass, 'component.windy-card.card.frame_stalled')}</span>
           <button class="frame-retry" @click=${this._retryFrames}>${retryLabel}</button>
         </div>`
       : nothing;
@@ -1045,7 +1045,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
   private _renderMap() {
     // The frame title is what a screen reader announces for the embed, so it belongs in
     // the translations like every other user-facing string.
-    const title = localize(this.hass, 'component.windy-card.card.map_frame') ?? 'Windy Map';
+    const title = localize(this.hass, 'component.windy-card.card.map_frame');
     return this._renderIframeWithWrapper(this._mapUrl, 450, title, true, true, true);
   }
 
@@ -1067,7 +1067,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
   }
 
   private _renderForecast() {
-    const title = localize(this.hass, 'component.windy-card.card.forecast_frame') ?? 'Windy Forecast';
+    const title = localize(this.hass, 'component.windy-card.card.forecast_frame');
     return this._renderIframeWithWrapper(this._forecastUrl, 185, title, false, false, false, false);
   }
 

@@ -74,7 +74,6 @@ const HAS_FIXED_PRODUCT = [
   'sst',
   'currents',
   'currentsTide',
-  'airQ',
   'no2',
   'pm2p5',
   'aod550',

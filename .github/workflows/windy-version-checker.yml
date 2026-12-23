@@ -24,16 +24,12 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Run version check
         id: check
         run: node scripts/check-windy-version.js
 
-      - name: Format snapshot and create PR
+      - name: Create PR
         if: steps.check.outputs.updated == 'true'
         # The version fields come from Windy's script, so they reach the shell as data, not as code.
         env:
@@ -41,10 +37,8 @@ jobs:
           WINDY_VERSION: ${{ steps.check.outputs.version }}
           WINDY_BUILD: ${{ steps.check.outputs.build }}
           WINDY_ASSETS: ${{ steps.check.outputs.assets }}
+          WINDY_PREVIOUS_ASSETS: ${{ steps.check.outputs.previous_assets }}
         run: |
-          # Format the snapshot file using Prettier
-          npx prettier --write scripts/windy-embed-snapshot.js
-
           # Configure Git
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
@@ -54,7 +48,7 @@ jobs:
           git checkout -b "$BRANCH_NAME"
 
           # Stage and commit the changes
-          git add scripts/windy-embed-version.json scripts/windy-embed-snapshot.js
+          git add scripts/windy-embed-version.json
           git commit -m "chore(deps): update Windy embed script to ${WINDY_VERSION}"
 
           # Push the branch. The checkout keeps no credentials, so the token goes in here.
@@ -69,6 +63,9 @@ jobs:
             - **Build Date:** ${WINDY_BUILD}
             - **Assets Path:** ${WINDY_ASSETS}
             
-            Please review the file changes in this Pull Request to check if there are any updates to available layers, products, or parameter schemas." \
+            - **Script:** https://embed.windy.com/v/${WINDY_ASSETS}/embed2.js
+            - **Previous script:** https://embed.windy.com/v/${WINDY_PREVIOUS_ASSETS}/embed2.js
+            
+            Please format both scripts with Prettier and compare them to check if there are any updates to available layers, products, or parameter schemas." \
             --base main \
             --head "$BRANCH_NAME"

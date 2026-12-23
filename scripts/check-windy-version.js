@@ -6,7 +6,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const VERSION_FILE_PATH = path.join(__dirname, 'windy-embed-version.json');
-const SNAPSHOT_FILE_PATH = path.join(__dirname, 'windy-embed-snapshot.js');
 
 async function checkVersion() {
   try {
@@ -40,21 +39,8 @@ async function checkVersion() {
     }
 
     const isNewVersion = onlineVersion !== currentMetadata.version || onlineAssets !== currentMetadata.assets;
-    const snapshotMissing = !fs.existsSync(SNAPSHOT_FILE_PATH);
 
-    if (isNewVersion || snapshotMissing) {
-      console.log('New version or missing snapshot detected. Downloading Windy embed script...');
-      const scriptUrl = `https://embed.windy.com/v/${onlineAssets}/embed2.js`;
-      const scriptResponse = await fetch(scriptUrl);
-      if (!scriptResponse.ok) {
-        throw new Error(`Failed to fetch script from ${scriptUrl}: ${scriptResponse.statusText}`);
-      }
-      const scriptCode = await scriptResponse.text();
-
-      // Write script code to snapshot file
-      fs.writeFileSync(SNAPSHOT_FILE_PATH, scriptCode, 'utf8');
-
-      // Write updated version metadata
+    if (isNewVersion) {
       const updatedMetadata = {
         version: onlineVersion,
         assets: onlineAssets,
@@ -62,12 +48,12 @@ async function checkVersion() {
       };
       fs.writeFileSync(VERSION_FILE_PATH, JSON.stringify(updatedMetadata, null, 2) + '\n', 'utf8');
 
-      console.log('Windy embed script downloaded and metadata updated.');
+      console.log('New version detected, metadata updated.');
       console.log(`Outputs: updated=true, version=${onlineVersion}, assets=${onlineAssets}, build=${onlineBuild}`);
       if (process.env.GITHUB_OUTPUT) {
         fs.appendFileSync(
           process.env.GITHUB_OUTPUT,
-          `updated=true\nversion=${onlineVersion}\nassets=${onlineAssets}\nbuild=${onlineBuild}\n`,
+          `updated=true\nversion=${onlineVersion}\nassets=${onlineAssets}\nprevious_assets=${currentMetadata.assets}\nbuild=${onlineBuild}\n`,
         );
       }
     } else {

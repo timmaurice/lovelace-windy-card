@@ -89,12 +89,12 @@ The card is fully configurable through the Lovelace UI editor. Options are organ
 
 ### Location
 
-| Name              | Type   | Default        | Description                                                                                                           |
-| ----------------- | ------ | -------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `location`        | string | —              | HA zone or device_tracker entity to use as map center (overrides lat/lon)                                             |
-| `latitude`        | number | HA location    | Map center latitude                                                                                                   |
-| `longitude`       | number | HA location    | Map center longitude                                                                                                  |
-| `update_interval` | number | `0` (disabled) | Throttling interval in seconds to rate-limit map/forecast updates caused by frequently changing states or coordinates |
+| Name              | Type   | Default        | Description                                                                                                                                   |
+| ----------------- | ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `location`        | string | —              | HA zone or device_tracker entity to use as map center (overrides lat/lon). While it is unavailable, the map stays at its last known position. |
+| `latitude`        | number | HA location    | Map center latitude                                                                                                                           |
+| `longitude`       | number | HA location    | Map center longitude                                                                                                                          |
+| `update_interval` | number | `0` (disabled) | Throttling interval in seconds to rate-limit map/forecast updates caused by frequently changing states or coordinates                         |
 
 ### Map Layer
 
@@ -106,7 +106,7 @@ The card is fully configurable through the Lovelace UI editor. Options are organ
 | `product`            | string | `ecmwf`   | Forecast model to display on the map (see [Available Forecast Models](#available-forecast-models-product--forecast_product)). Hidden for radar/satellite overlays.                         |
 | `zoom`               | number | `5`       | Zoom level (3–11)                                                                                                                                                                          |
 | `overlay_loop`       | list   | —         | Sequence of weather layers to automatically cycle through (overrides `overlay` and `overlay_entity`). Can be a YAML list or a comma-separated string.                                      |
-| `overlay_loop_delay` | number | `30`      | Time in seconds to show each layer in the `overlay_loop` before switching to the next one                                                                                                  |
+| `overlay_loop_delay` | number | `30`      | Time in seconds to show each layer in the `overlay_loop` (at least 1) before switching to the next one                                                                                     |
 
 ### Forecast Options
 

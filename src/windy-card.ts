@@ -143,8 +143,9 @@ export class WindyCard extends LitElement implements LovelaceCard {
     document.addEventListener('webkitfullscreenchange', this._handleFullscreenChange);
     window.addEventListener('online', this._handleReconnect);
     document.addEventListener('visibilitychange', this._handleReconnect);
-    // disconnectedCallback dropped the stall clocks; re-register frames that are still unconfirmed.
-    if (this.hasUpdated) this.requestUpdate();
+    // disconnectedCallback dropped the stall clocks and any deferred move. Naming `_config` gets this
+    // past shouldUpdate() even when a new `hass` arrives in the same batch.
+    if (this.hasUpdated) this.requestUpdate('_config');
   }
 
   public disconnectedCallback(): void {
@@ -167,6 +168,22 @@ export class WindyCard extends LitElement implements LovelaceCard {
       this._isFullscreen = false;
       this._exitNativeFullscreen();
     }
+  }
+
+  /**
+   * Home Assistant sets a new `hass` whenever any entity in the house changes. State objects keep
+   * their identity while they do not change, so comparing the parts the card reads is enough.
+   */
+  protected shouldUpdate(changedProperties: Map<string | number | symbol, unknown>): boolean {
+    const old = changedProperties.get('hass') as HomeAssistant | undefined;
+    if (changedProperties.size !== 1 || !old || !this.hass) return true;
+    return (
+      old.language !== this.hass.language ||
+      old.config !== this.hass.config ||
+      [this._config?.location, this._config?.overlay_entity].some(
+        (entityId) => entityId && old.states?.[entityId] !== this.hass.states?.[entityId],
+      )
+    );
   }
 
   protected willUpdate(changedProperties: Map<string | number | symbol, unknown>): void {

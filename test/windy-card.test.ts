@@ -1573,8 +1573,10 @@ describe('WindyCard', () => {
       expect(src).toContain('lon=9');
 
       // Now update the zone attributes to simulate movement (first update within throttle window)
-      hassWithNewLocation.states['zone.home'].attributes = { latitude: 54.0, longitude: 10.0 };
-      card.hass = { ...hassWithNewLocation } as unknown as typeof card.hass;
+      card.hass = {
+        ...hassWithNewLocation,
+        states: { 'zone.home': { attributes: { latitude: 54.0, longitude: 10.0 } } },
+      } as unknown as typeof card.hass;
       (card as unknown as { performUpdate: () => void }).performUpdate();
 
       // The URL should NOT change yet (still lat=53 lon=9) because we are throttled
@@ -1583,8 +1585,10 @@ describe('WindyCard', () => {
       expect(src).toContain('lon=9');
 
       // Another change within throttle window
-      hassWithNewLocation.states['zone.home'].attributes = { latitude: 55.0, longitude: 11.0 };
-      card.hass = { ...hassWithNewLocation } as unknown as typeof card.hass;
+      card.hass = {
+        ...hassWithNewLocation,
+        states: { 'zone.home': { attributes: { latitude: 55.0, longitude: 11.0 } } },
+      } as unknown as typeof card.hass;
       (card as unknown as { performUpdate: () => void }).performUpdate();
 
       // Still should not have changed
@@ -1661,8 +1665,10 @@ describe('WindyCard', () => {
       (card as unknown as { performUpdate: () => void }).performUpdate();
 
       // Trigger a throttled update
-      hassWithNewLocation.states['zone.home'].attributes = { latitude: 54.0, longitude: 10.0 };
-      card.hass = { ...hassWithNewLocation } as unknown as typeof card.hass;
+      card.hass = {
+        ...hassWithNewLocation,
+        states: { 'zone.home': { attributes: { latitude: 54.0, longitude: 10.0 } } },
+      } as unknown as typeof card.hass;
       (card as unknown as { performUpdate: () => void }).performUpdate();
 
       // Verify timer is set
@@ -1676,6 +1682,74 @@ describe('WindyCard', () => {
       expect((card as unknown as { _throttleTimer?: ReturnType<typeof setTimeout> })._throttleTimer).toBeUndefined();
 
       vi.useRealTimers();
+    });
+  });
+
+  describe('Rendering on hass pushes', () => {
+    const entity = (state: string, attributes = {}) => ({ state, attributes });
+    const states = {
+      'zone.spot': entity('0', { latitude: 52.52, longitude: 13.405 }),
+      'sensor.layer': entity('rain'),
+      'sensor.power': entity('100'),
+    };
+    const hassWith = (changes: Record<string, unknown> = {}) =>
+      ({ ...mockHass, states, ...changes }) as unknown as HomeAssistant;
+
+    async function attach(config: Partial<WindyCardConfig> = {}) {
+      const card = makeCard({ location: 'zone.spot', overlay_entity: 'sensor.layer', ...config });
+      card.hass = hassWith();
+      document.body.appendChild(card);
+      await card.updateComplete;
+      const render = vi.spyOn(card as unknown as { render: () => unknown }, 'render');
+      const push = async (hass: HomeAssistant) => {
+        card.hass = hass;
+        await card.updateComplete;
+      };
+      return { card, render, push };
+    }
+
+    afterEach(() => {
+      document.body.innerHTML = '';
+      vi.useRealTimers();
+    });
+
+    it('ignores a push that changes nothing the card uses', async () => {
+      const { render, push } = await attach();
+      await push(hassWith({ states: { ...states, 'sensor.power': entity('101') } }));
+      expect(render).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['location', { states: { ...states, 'zone.spot': entity('0', { latitude: 1, longitude: 2 }) } }, 'lat=1&lon=2'],
+      ['overlay entity', { states: { ...states, 'sensor.layer': entity('clouds') } }, 'overlay=clouds'],
+      ['language', { language: 'de' }, 'lang=de'],
+    ])('follows a change of the %s', async (_name, changes, expected) => {
+      const { card, push } = await attach();
+      await push(hassWith(changes));
+      expect(card.shadowRoot!.querySelector('iframe')!.getAttribute('src')).toContain(expected);
+    });
+
+    it('follows a change of the home position', async () => {
+      const { card, push } = await attach({ location: undefined });
+      await push(hassWith({ config: { latitude: 1, longitude: 2 } }));
+      expect(card.shadowRoot!.querySelector('iframe')!.getAttribute('src')).toContain('lat=1&lon=2');
+    });
+
+    // Leaving the view drops the deferred move, and no later push repeats it once unrelated
+    // pushes are ignored - so coming back has to catch up by itself.
+    it('catches up on a deferred move after a disconnect', async () => {
+      vi.useFakeTimers();
+      const { card, push } = await attach({ update_interval: 60 });
+      const moved = hassWith({ states: { ...states, 'zone.spot': entity('0', { latitude: 1, longitude: 2 }) } });
+      await push(moved);
+      card.remove();
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      card.hass = { ...moved };
+      document.body.appendChild(card);
+      await card.updateComplete;
+
+      expect(card.shadowRoot!.querySelector('iframe')!.getAttribute('src')).toContain('lat=1&lon=2');
     });
   });
 

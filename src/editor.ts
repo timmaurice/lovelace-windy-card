@@ -7,6 +7,22 @@ import editorStyles from './styles/editor.styles.scss';
 import { EDITOR_ELEMENT_NAME } from './constants.js';
 import { isImageryOverlay, supportsElevation, supportsProduct } from './overlays.js';
 
+/** The models Windy offers, for the map's `product` and the forecast's `forecast_product`. */
+const PRODUCT_OPTIONS = [
+  { value: 'ecmwf', label: 'ECMWF' },
+  { value: 'gfs', label: 'GFS' },
+  { value: 'icon', label: 'ICON' },
+  { value: 'iconEu', label: 'ICON-EU' },
+  { value: 'iconD2', label: 'ICON-D2' },
+  { value: 'arome', label: 'AROME' },
+  { value: 'aladin', label: 'ALADIN' },
+  { value: 'nems', label: 'METEOBLUE' },
+  { value: 'nam', label: 'NAM' },
+  { value: 'hrrr', label: 'HRRR' },
+  { value: 'ukv', label: 'UKV' },
+  { value: 'bomAccess', label: 'ACCESS (Australia)' },
+];
+
 export class WindyCardEditor extends LitElement implements LovelaceCardEditor {
   @property({ attribute: false }) public hass!: HomeAssistant;
   @state() private _config!: WindyCardConfig;
@@ -448,20 +464,7 @@ export class WindyCardEditor extends LitElement implements LovelaceCardEditor {
                         selector: {
                           select: {
                             mode: 'dropdown',
-                            options: [
-                              { value: 'ecmwf', label: 'ECMWF' },
-                              { value: 'gfs', label: 'GFS' },
-                              { value: 'icon', label: 'ICON' },
-                              { value: 'iconEu', label: 'ICON-EU' },
-                              { value: 'iconD2', label: 'ICON-D2' },
-                              { value: 'arome', label: 'AROME' },
-                              { value: 'aladin', label: 'ALADIN' },
-                              { value: 'nems', label: 'METEOBLUE' },
-                              { value: 'nam', label: 'NAM' },
-                              { value: 'hrrr', label: 'HRRR' },
-                              { value: 'ukv', label: 'UKV' },
-                              { value: 'bomAccess', label: 'ACCESS (Australia)' },
-                            ],
+                            options: PRODUCT_OPTIONS,
                           },
                         },
                       } as HaFormSchema,
@@ -485,20 +488,7 @@ export class WindyCardEditor extends LitElement implements LovelaceCardEditor {
                   selector: {
                     select: {
                       mode: 'dropdown',
-                      options: [
-                        { value: 'ecmwf', label: 'ECMWF' },
-                        { value: 'gfs', label: 'GFS' },
-                        { value: 'icon', label: 'ICON' },
-                        { value: 'iconEu', label: 'ICON-EU' },
-                        { value: 'iconD2', label: 'ICON-D2' },
-                        { value: 'arome', label: 'AROME' },
-                        { value: 'aladin', label: 'ALADIN' },
-                        { value: 'nems', label: 'METEOBLUE' },
-                        { value: 'nam', label: 'NAM' },
-                        { value: 'hrrr', label: 'HRRR' },
-                        { value: 'ukv', label: 'UKV' },
-                        { value: 'bomAccess', label: 'ACCESS (Australia)' },
-                      ],
+                      options: PRODUCT_OPTIONS,
                     },
                   },
                 } as HaFormSchema,
@@ -616,7 +606,7 @@ export class WindyCardEditor extends LitElement implements LovelaceCardEditor {
   }
 
   private _computeLabel = (schema: HaFormSchema): string => {
-    return localize(this.hass, `component.windy-card.editor.labels.${schema.name}`) || schema.name;
+    return localize(this.hass, `component.windy-card.editor.labels.${schema.name}`);
   };
 
   private _valueChanged(ev: CustomEvent): void {

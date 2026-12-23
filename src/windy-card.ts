@@ -852,7 +852,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // Every toolbar button is an icon and nothing else, so without a label a screen
     // reader announces "button" and no more. The label is the same string the tooltip
     // shows, and the two toggles also say which way they currently stand.
-    const resetLabel = localize(this.hass, 'component.windy-card.card.reset_map') ?? 'Reset Map';
+    const resetLabel = localize(this.hass, 'component.windy-card.card.reset_map');
     const resetButton = showResetButton
       ? html`<button
           class="action-button reset-button"
@@ -867,8 +867,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // Only meaningful where the lock actually disables interaction (the map) — showing it
     // on the forecast panel would suggest it does something there, which it no longer does.
     const staticLabel = this._isStatic
-      ? (localize(this.hass, 'component.windy-card.card.enable_interaction') ?? 'Enable Interaction')
-      : (localize(this.hass, 'component.windy-card.card.disable_interaction') ?? 'Disable Interaction');
+      ? localize(this.hass, 'component.windy-card.card.enable_interaction')
+      : localize(this.hass, 'component.windy-card.card.disable_interaction');
     const toggleStaticButton = respectStaticLock
       ? html`<button
           class="action-button static-toggle-button ${this._isStatic ? 'is-active' : ''}"
@@ -885,8 +885,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
     // would be confused with Windy's own timeline play button inside the frame.
     const loopRunning = !this._loopPaused;
     const loopLabel = loopRunning
-      ? (localize(this.hass, 'component.windy-card.card.stop_loop') ?? 'Stop layer loop')
-      : (localize(this.hass, 'component.windy-card.card.start_loop') ?? 'Start layer loop');
+      ? localize(this.hass, 'component.windy-card.card.stop_loop')
+      : localize(this.hass, 'component.windy-card.card.start_loop');
     const loopButton =
       respectStaticLock && this._hasLoop
         ? html`<button
@@ -901,8 +901,8 @@ export class WindyCard extends LitElement implements LovelaceCard {
         : '';
 
     const fullscreenLabel = this._isFullscreen
-      ? (localize(this.hass, 'component.windy-card.card.exit_fullscreen') ?? 'Exit full screen')
-      : (localize(this.hass, 'component.windy-card.card.fullscreen') ?? 'Full screen');
+      ? localize(this.hass, 'component.windy-card.card.exit_fullscreen')
+      : localize(this.hass, 'component.windy-card.card.fullscreen');
     const fullscreenButton =
       allowFullscreen && this._fullscreenEnabled
         ? html`<button
@@ -919,15 +919,10 @@ export class WindyCard extends LitElement implements LovelaceCard {
           </button>`
         : '';
 
-    const retryLabel = localize(this.hass, 'component.windy-card.card.retry') ?? 'Retry';
+    const retryLabel = localize(this.hass, 'component.windy-card.card.retry');
     const stalledNotice = this._stalled
       ? html`<div class="frame-notice" role="status">
-          <span
-            >${
-              localize(this.hass, 'component.windy-card.card.frame_stalled') ??
-              'Windy did not respond. It may be blocked or you may be offline.'
-            }</span
-          >
+          <span>${localize(this.hass, 'component.windy-card.card.frame_stalled')}</span>
           <button class="frame-retry" @click=${this._retryFrames}>${retryLabel}</button>
         </div>`
       : nothing;
@@ -1050,7 +1045,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
   private _renderMap() {
     // The frame title is what a screen reader announces for the embed, so it belongs in
     // the translations like every other user-facing string.
-    const title = localize(this.hass, 'component.windy-card.card.map_frame') ?? 'Windy Map';
+    const title = localize(this.hass, 'component.windy-card.card.map_frame');
     return this._renderIframeWithWrapper(this._mapUrl, 450, title, true, true, true);
   }
 
@@ -1072,7 +1067,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
   }
 
   private _renderForecast() {
-    const title = localize(this.hass, 'component.windy-card.card.forecast_frame') ?? 'Windy Forecast';
+    const title = localize(this.hass, 'component.windy-card.card.forecast_frame');
     return this._renderIframeWithWrapper(this._forecastUrl, 185, title, false, false, false, false);
   }
 

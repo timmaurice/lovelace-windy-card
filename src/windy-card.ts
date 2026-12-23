@@ -119,6 +119,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
       newConfig.aspect_ratio = restored;
     }
 
+    if (newConfig.location !== this._config?.location) this._trackerCentre = undefined;
     this._config = newConfig;
     if (config.default_mode === 'forecast' || config.default_mode === 'forecast_only') {
       this._mode = 'forecast';
@@ -422,9 +423,7 @@ export class WindyCard extends LitElement implements LovelaceCard {
     const defaultLat = this.hass?.config?.latitude ?? 51.9503;
     const defaultLon = this.hass?.config?.longitude ?? 7.9855;
 
-    // Deliberately not resolved through resolveEntity(): the map needs coordinates, not a
-    // state, and a device tracker that has gone unavailable still carries its last known
-    // position. Refusing that would move the map instead of leaving it where it was.
+    // Deliberately not resolved through resolveEntity(): the map needs coordinates, not a state.
     const locationEntity = this._config.location ? this.hass?.states?.[this._config.location] : undefined;
     if (locationEntity) {
       const lat = locationEntity.attributes['latitude'] as number | undefined;
@@ -441,6 +440,9 @@ export class WindyCard extends LitElement implements LovelaceCard {
         return this._trackerCentre;
       }
     }
+
+    // Home Assistant drops the coordinates of an unavailable tracker, so the map stays where it was.
+    if (this._trackerCentre) return this._trackerCentre;
 
     return {
       lat: this._config.latitude ?? defaultLat,
@@ -483,12 +485,12 @@ export class WindyCard extends LitElement implements LovelaceCard {
     }
 
     if (this._config.location) {
-      const entity = this.hass?.states?.[this._config.location];
-      if (!entity) {
-        problems.push({ entityId: this._config.location, reason: 'not_found' });
-      } else if (entity.attributes['latitude'] === undefined || entity.attributes['longitude'] === undefined) {
-        // Any domain may carry coordinates, so this is about the attributes, not the domain.
-        problems.push({ entityId: this._config.location, reason: 'no_coordinates' });
+      const attributes = this.hass?.states?.[this._config.location]?.attributes;
+      if (attributes?.['latitude'] === undefined || attributes['longitude'] === undefined) {
+        // Any domain may carry coordinates, so this is about the attributes, not the domain. An entity
+        // without a usable state has none, and then the state is the reason worth naming.
+        const resolved = resolveEntity(this.hass, this._config.location);
+        problems.push({ entityId: this._config.location, reason: resolved.ok ? 'no_coordinates' : resolved.reason });
       }
     }
 

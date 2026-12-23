@@ -459,6 +459,61 @@ describe('WindyCard', () => {
       card.disconnectedCallback();
     });
 
+    describe('while the tracker is unavailable', () => {
+      // Home Assistant drops latitude and longitude from an unavailable tracker.
+      const at = (state: string, coordinates = {}) =>
+        ({
+          ...mockHass,
+          states: {
+            'device_tracker.car': {
+              entity_id: 'device_tracker.car',
+              state,
+              attributes: { friendly_name: 'Car', ...coordinates },
+            },
+          },
+        }) as unknown as HomeAssistant;
+      const berlin = at('not_home', { latitude: 52.52, longitude: 13.405 });
+      const gone = at('unavailable');
+
+      function cardWith(...pushes: HomeAssistant[]): WindyCard {
+        const card = makeCard({ location: 'device_tracker.car' });
+        for (const hass of pushes) {
+          card.hass = hass;
+          (card as unknown as { _updateUrls: () => void })._updateUrls();
+        }
+        return card;
+      }
+
+      it('keeps the map and the forecast at the last known position', () => {
+        const map = getIframeSrc(cardWith(berlin));
+        const forecast = getForecastIframeSrc(cardWith(berlin));
+        expect(map).toContain('lat=52.52&lon=13.405');
+
+        expect(getIframeSrc(cardWith(berlin, gone))).toBe(map);
+        expect(getForecastIframeSrc(cardWith(berlin, gone))).toBe(forecast);
+        expect(getIframeSrc(cardWith(berlin, gone, berlin))).toBe(map);
+      });
+
+      it('names the outage, not the missing coordinates', () => {
+        const row = renderCard(cardWith(berlin, gone)).querySelector('.entity-problem');
+        expect(row?.textContent).toContain('device_tracker.car is unavailable.');
+      });
+
+      it('falls back to home when there never was a position, and moves once there is one', () => {
+        expect(getIframeSrc(cardWith(gone))).toContain('lat=48&lon=11');
+        expect(getIframeSrc(cardWith(gone, berlin))).toContain('lat=52.52&lon=13.405');
+      });
+
+      it('keeps the position across other config changes, but not for another location', () => {
+        const card = cardWith(berlin, gone);
+        card.setConfig({ type: 'custom:windy-card', location: 'device_tracker.car', zoom: 9 });
+        expect(getIframeSrc(card)).toContain('lat=52.52&lon=13.405');
+
+        card.setConfig({ type: 'custom:windy-card', location: 'device_tracker.boat' });
+        expect(getIframeSrc(card)).toContain('lat=48&lon=11');
+      });
+    });
+
     it('falls back to lat/lon when zone entity is missing from states', () => {
       const card = makeCard({ overlay: 'wind', location: 'zone.nonexistent', latitude: 51.0, longitude: 7.0 });
       const src = getIframeSrc(card);
